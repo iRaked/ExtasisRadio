@@ -257,7 +257,7 @@ function iniciarActualizacionRadio() {
     detenerActualizacionRadio();
     iniciarContadorRadioescuchas();
 
-    const radioUrl = "https://mx.hdaudiostreaming.com:7157/currentsong?";
+    const radioUrl = "https://mx.hdaudiostreaming.com/8312/currentsong?";
     const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(radioUrl)}`;
 
     async function actualizarDesdeServidor() {
@@ -378,7 +378,7 @@ function iniciarContadorRadioescuchas() {
     detenerContadorRadioescuchas();
     if (!contadorElemento) return;
 
-    const statsUrl = "https://mx.hdaudiostreaming.com:7157/stats";
+    const statsUrl = "https://mx.hdaudiostreaming.com/8312/stats";
     const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(statsUrl)}`;
 
     async function actualizarContador() {
@@ -438,7 +438,7 @@ function activarModoRadio() {
     audio.pause();
     
     // 🔑 CLAVE: Nueva URL del stream
-    audio.src = "https://mx.hdaudiostreaming.com:7157/stream";
+    audio.src = "https://mx.hdaudiostreaming.com/8312/stream";
     audio.load();
 
     if (!gestureDetected) {
