@@ -1,4 +1,4 @@
-/* Repro65.js */
+/* Repro61.js */
 // ===============================
 // INICIALIZACIÓN GLOBAL Y ESTADOS CRÍTICOS
 // ===============================
@@ -271,7 +271,7 @@ function iniciarActualizacionRadio() {
     iniciarContadorRadioescuchas();
 
     // Usamos el endpoint JSON que ya confirmamos que responde correctamente
-    const radioUrl = "https://radio.technoplayerserver.com:8048/stats?json=1";
+    const radioUrl = "https://radio.technoplayerserver.com:8026/stats?json=1";
     const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(radioUrl)}`;
 
     async function actualizarDesdeServidor() {
@@ -296,7 +296,7 @@ function iniciarActualizacionRadio() {
 
             // 🔑 VALIDACIÓN DEFINITIVA: Si no hay título, aplicamos el fallback exacto solicitado
             if (!rawTitle || rawTitle === "") {
-                const fallbackText = "ESCUCHAS RADIO FREEDOM IN YOUR SOUL - EXPRESION TACTIL UNIVERSAL";
+                const fallbackText = "STEPHANIE GOOD GIRL";
                 
                 if (currentArtistName) currentArtistName.textContent = "Radio";
                 if (currentTrackName) currentTrackName.textContent = fallbackText;
@@ -347,7 +347,7 @@ function iniciarContadorRadioescuchas() {
     detenerContadorRadioescuchas();
     if (!contadorElemento) return;
 
-    const statsUrl = "https://radio.technoplayerserver.com:8048/stats?json=1";
+    const statsUrl = "https://radio.technoplayerserver.com:8026/stats?json=1";
     const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(statsUrl)}`;
 
     async function actualizarContador() {
@@ -399,7 +399,7 @@ function activarModoRadio() {
     audio.pause();
     
     // 🔑 CLAVE: Nueva URL del stream
-    audio.src = "https://radio.technoplayerserver.com:8048/stream";
+    audio.src = "https://radio.technoplayerserver.com:8026/stream";
     audio.load();
 
     if (!gestureDetected) {

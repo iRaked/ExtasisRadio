@@ -1,4 +1,4 @@
-/* Repro65.js */
+/* Repro61.js */
 // ===============================
 // INICIALIZACIÓN GLOBAL Y ESTADOS CRÍTICOS
 // ===============================
@@ -216,23 +216,7 @@ function detenerActualizacionRadio() {
 }
 
 function obtenerCaratulaDesdeiTunes(artist, title) {
-    // Clave normalizada para retener la carátula en memoria durante la sesión
-    const claveCover = `${formatArtist(artist)}|${formatTitle(title)}`;
-    const coverGuardada = typeof cacheCaratulasSesion !== "undefined"
-        ? cacheCaratulasSesion.get(claveCover)
-        : null;
-
-    if (coverGuardada) {
-        ultimoMetaRadio.cover = coverGuardada;
-        if (discImg) {
-            discImg.src = coverGuardada;
-            discImg.classList.add("rotating");
-        }
-        return;
-    }
-
     if (typeof $ === 'undefined' || typeof $.ajax === 'undefined') {
-        ultimoMetaRadio.cover = 'https://santi-graphics.vercel.app/assets/img/Plato.png';
         if (discImg) {
             discImg.src = 'https://santi-graphics.vercel.app/assets/img/Plato.png';
             discImg.classList.add("rotating");
@@ -253,20 +237,12 @@ function obtenerCaratulaDesdeiTunes(artist, title) {
             if (data.results && data.results.length >= 1) { // Cambiado a >= 1 por seguridad
                 cover = data.results[0].artworkUrl100.replace('100x100', '400x400');
             }
-
-            // Retener carátula en sesión para evitar reconsultas y conservarla al cambiar de modo
-            if (typeof cacheCaratulasSesion !== "undefined") {
-                cacheCaratulasSesion.set(claveCover, cover);
-            }
-            ultimoMetaRadio.cover = cover;
-
             if (discImg) {
                 discImg.src = cover;
                 discImg.classList.add("rotating");
             }
         },
         error: function() {
-            ultimoMetaRadio.cover = 'https://santi-graphics.vercel.app/assets/img/Plato.png';
             if (discImg) {
                 discImg.src = 'https://santi-graphics.vercel.app/assets/img/Plato.png';
                 discImg.classList.add("rotating");
@@ -290,213 +266,118 @@ function detenerContadorRadioescuchas() {
 // ===============================
 // 2. LÓGICA DE METADATOS DEL NUEVO SERVIDOR (BLINDADA Y DEFINITIVA)
 // ===============================
-// Retención en memoria de sesión (sin localStorage)
-let ultimoMetaRadio = {
-    artist: "",
-    title: "",
-    cover: "https://santi-graphics.vercel.app/assets/img/Plato.png"
-};
-let ultimoContadorRadio = "";
-let historialRadioSesion = [];
-let cacheCaratulasSesion = new Map();
-let consultaRadioEnCurso = null;
-
-// Lectura rápida unificada (directo con timeout corto + respaldo proxy)
-async function consultarDatosRadio8026() {
-    if (consultaRadioEnCurso) return consultaRadioEnCurso;
-
-    const radioUrl = "https://recstreamlive.com/8026/stats?json=1";
-    const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(radioUrl)}`;
-
-    const fetchConLimite = async (url, ms) => {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), ms);
-        try {
-            const res = await fetch(url, {
-                cache: "no-store",
-                signal: controller.signal
-            });
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            return await res.text();
-        } finally {
-            clearTimeout(timer);
-        }
-    };
-
-    consultaRadioEnCurso = (async () => {
-        let rawPayload = "";
-
-        try {
-            // Intento directo rápido (2.8s) para máxima velocidad si el servidor responde directo
-            rawPayload = await fetchConLimite(`${radioUrl}&_=${Date.now()}`, 2800);
-        } catch (errDirecto) {
-            // Respaldo vía proxy si el directo falla o tarda más del límite
-            rawPayload = await fetchConLimite(proxyUrl, 6000);
-        }
-
-        if (!rawPayload) return null;
-
-        // Si el proxy devolvió JSON envuelto en "contents", extraerlo
-        let xmlText = rawPayload;
-        if (rawPayload.trim().startsWith("{")) {
-            const parsedJson = JSON.parse(rawPayload);
-            xmlText = parsedJson && parsedJson.contents ? parsedJson.contents : "";
-        }
-
-        if (!xmlText || !xmlText.includes("<SHOUTCASTSERVER>")) return null;
-
-        const parser = new DOMParser();
-        const xmlDoc = parser.parseFromString(xmlText, "text/xml");
-        if (xmlDoc.querySelector("parsererror")) return null;
-
-        const songNode = xmlDoc.querySelector("SONGTITLE");
-        const listenersNode = xmlDoc.querySelector("CURRENTLISTENERS");
-
-        return {
-            songtitle: songNode ? songNode.textContent.replace(/♪+$/g, "").trim() : "",
-            currentlisteners: listenersNode ? listenersNode.textContent.trim() : ""
-        };
-    })()
-        .catch(() => null)
-        .finally(() => {
-            consultaRadioEnCurso = null;
-        });
-
-    return consultaRadioEnCurso;
-}
-
-function aplicarDatosRadioEnDOM(serverData) {
-    if (!serverData) return;
-
-    // Actualizar contador de oyentes desde la misma lectura
-    if (serverData.currentlisteners !== "" && contadorElemento) {
-        ultimoContadorRadio = serverData.currentlisteners;
-        contadorElemento.textContent = serverData.currentlisteners;
-    }
-
-    const rawTitle = serverData.songtitle;
-
-    // 🔑 VALIDACIÓN DEFINITIVA: Si no hay título, aplicamos el fallback exacto solicitado
-    if (!rawTitle || rawTitle === "") {
-        const fallbackText = "STEPHANIE GOOD GIRL";
-
-        if (lastTrackTitle === fallbackText) return;
-        lastTrackTitle = fallbackText;
-
-        if (currentArtistName) currentArtistName.textContent = "Radio";
-        if (currentTrackName) currentTrackName.textContent = fallbackText;
-        if (metaTrack) metaTrack.textContent = fallbackText;
-
-        // Carátula por defecto
-        if (discImg) {
-            discImg.src = "https://santi-graphics.vercel.app/assets/img/Plato.png";
-            discImg.classList.add("rotating");
-        }
-
-        ultimoMetaRadio = {
-            artist: "Radio",
-            title: fallbackText,
-            cover: "https://santi-graphics.vercel.app/assets/img/Plato.png"
-        };
-        return;
-    }
-
-    if (rawTitle === lastTrackTitle) return;
-    lastTrackTitle = rawTitle;
-
-    let artist = "Radio";
-    let title = rawTitle;
-
-    if (rawTitle.includes(" - ")) {
-        const parts = rawTitle.split(" - ");
-        artist = parts[0].trim();
-        title = parts.slice(1).join(" - ").trim();
-    }
-
-    if (currentArtistName) currentArtistName.textContent = artist;
-    if (currentTrackName) currentTrackName.textContent = title;
-    if (metaTrack) metaTrack.textContent = `${artist} - ${title}`;
-
-    const claveCover = `${formatArtist(artist)}|${formatTitle(title)}`;
-    const coverEnCache = cacheCaratulasSesion.get(claveCover);
-
-    if (coverEnCache) {
-        if (discImg) {
-            discImg.src = coverEnCache;
-            discImg.classList.add("rotating");
-        }
-        ultimoMetaRadio = { artist, title, cover: coverEnCache };
-    } else {
-        ultimoMetaRadio = {
-            artist,
-            title,
-            cover: discImg ? discImg.src : "https://santi-graphics.vercel.app/assets/img/Plato.png"
-        };
-        obtenerCaratulaDesdeiTunes(artist, title);
-    }
-
-    const ahora = new Date();
-    const hora = ahora.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    const existeUltimo = historialRadioSesion.length > 0 &&
-        historialRadioSesion[0].title === title &&
-        historialRadioSesion[0].artist === artist;
-
-    if (!existeUltimo) {
-        historialRadioSesion.unshift({ time: hora, artist: artist, title: title });
-        if (historialRadioSesion.length > 20) historialRadioSesion.pop();
-    }
-}
-
 function iniciarActualizacionRadio() {
     detenerActualizacionRadio();
     iniciarContadorRadioescuchas();
 
-    // Restaurar último metadato retenido en memoria si ya existía en la sesión
-    if (ultimoMetaRadio.title) {
-        if (currentArtistName) currentArtistName.textContent = ultimoMetaRadio.artist || "Radio";
-        if (currentTrackName) currentTrackName.textContent = ultimoMetaRadio.title;
-        if (metaTrack) metaTrack.textContent = `${ultimoMetaRadio.artist || "Radio"} - ${ultimoMetaRadio.title}`;
-        if (discImg) {
-            discImg.src = ultimoMetaRadio.cover || "https://santi-graphics.vercel.app/assets/img/Plato.png";
-            discImg.classList.add("rotating");
-        }
-    }
+    // Usamos el endpoint JSON que ya confirmamos que responde correctamente
+    const radioUrl = "https://radio.technoplayerserver.com:8026/stats?json=1";
+    const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(radioUrl)}`;
 
     async function actualizarDesdeServidor() {
-        if (modoActual !== "radio") return;
-        const serverData = await consultarDatosRadio8026();
-        if (serverData && modoActual === "radio") {
-            aplicarDatosRadioEnDOM(serverData);
+        try {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+            const response = await fetch(proxyUrl, { 
+                cache: 'no-cache',
+                signal: controller.signal 
+            });
+            clearTimeout(timeoutId);
+
+            if (!response.ok) return;
+
+            const data = await response.json();
+            const serverData = JSON.parse(data.contents); 
+            
+            if (!serverData) return;
+
+            const rawTitle = serverData.songtitle ? serverData.songtitle.trim() : "";
+
+            // 🔑 VALIDACIÓN DEFINITIVA: Si no hay título, aplicamos el fallback exacto solicitado
+            if (!rawTitle || rawTitle === "") {
+                const fallbackText = "STEPHANIE GOOD GIRL";
+                
+                if (currentArtistName) currentArtistName.textContent = "Radio";
+                if (currentTrackName) currentTrackName.textContent = fallbackText;
+                if (metaTrack) metaTrack.textContent = fallbackText;
+                
+                // Carátula por defecto
+                if (discImg) {
+                    discImg.src = 'https://santi-graphics.vercel.app/assets/img/Plato.png';
+                    discImg.classList.add("rotating");
+                }
+                
+                lastTrackTitle = fallbackText; // Evita peticiones innecesarias al no haber cambio
+                return; 
+            }
+
+            // Si en el futuro el AutoDJ empieza a enviar data, la procesamos normalmente
+            if (rawTitle === lastTrackTitle) return;
+            lastTrackTitle = rawTitle;
+
+            let artist = "Radio";
+            let title = rawTitle;
+
+            if (rawTitle.includes(" - ")) {
+                const parts = rawTitle.split(" - ");
+                artist = parts[0].trim();
+                title = parts.slice(1).join(" - ").trim();
+            }
+
+            if (currentArtistName) currentArtistName.textContent = artist;
+            if (currentTrackName) currentTrackName.textContent = title;
+            if (metaTrack) metaTrack.textContent = `${artist} - ${title}`;
+            
+            obtenerCaratulaDesdeiTunes(artist, title);
+
+        } catch (error) {
+            // Silencioso (Timeout o error de red)
         }
     }
 
     actualizarDesdeServidor();
-    radioIntervalId = setInterval(actualizarDesdeServidor, 10000); // 10 segundos
+    radioIntervalId = setInterval(actualizarDesdeServidor, 15000); // 15 segundos
 }
 
 // ===============================
-// 3. LÓGICA DEL CONTADOR (Optimizada con XML)
+// 3. LÓGICA DEL CONTADOR (Optimizada con JSON)
 // ===============================
 function iniciarContadorRadioescuchas() {
     detenerContadorRadioescuchas();
     if (!contadorElemento) return;
 
-    // Restaurar último conteo retenido en memoria si existe
-    if (ultimoContadorRadio !== "") {
-        contadorElemento.textContent = ultimoContadorRadio;
-    }
+    const statsUrl = "https://radio.technoplayerserver.com:8026/stats?json=1";
+    const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(statsUrl)}`;
 
     async function actualizarContador() {
         if (modoActual !== "radio") return;
-        const serverData = await consultarDatosRadio8026();
-        if (serverData && serverData.currentlisteners !== "" && modoActual === "radio") {
-            ultimoContadorRadio = serverData.currentlisteners;
-            contadorElemento.textContent = serverData.currentlisteners;
+        
+        try {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+            const response = await fetch(proxyUrl, { 
+                cache: 'no-cache',
+                signal: controller.signal 
+            });
+            clearTimeout(timeoutId);
+
+            if (!response.ok) return;
+            
+            const data = await response.json();
+            const serverData = JSON.parse(data.contents);
+            
+            if (serverData && serverData.currentlisteners !== undefined) {
+                contadorElemento.textContent = serverData.currentlisteners;
+            }
+        } catch (error) {
+            // Silencioso
         }
     }
-
+    
     actualizarContador();
-    contadorIntervalId = setInterval(actualizarContador, 15000); // 15 segundos
+    contadorIntervalId = setInterval(actualizarContador, 20000); // 20 segundos
 }
 
 // ===============================
@@ -518,7 +399,7 @@ function activarModoRadio() {
     audio.pause();
     
     // 🔑 CLAVE: Nueva URL del stream
-    audio.src = "https://recstreamlive.com/8026/stream";
+    audio.src = "https://radio.technoplayerserver.com:8026/stream";
     audio.load();
 
     if (!gestureDetected) {
@@ -847,16 +728,16 @@ function generarListaModal() {
     if (modoActual === "radio") {
         if (currentTrackNameModal) currentTrackNameModal.textContent = "Historial de Radio (Últimas 20)";
         
-        if (!Array.isArray(historialRadioSesion) || historialRadioSesion.length === 0) {
+        if (trackHistory.length === 0) {
             const li = document.createElement('li');
             li.textContent = "Esperando la primera actualización de pista...";
             trackList.appendChild(li);
             return;
         }
 
-        historialRadioSesion.slice(0, 20).forEach((track) => {
+        trackHistory.forEach((track, index) => {
             const li = document.createElement('li');
-            // Formato: Hora | Artista - Título
+            // Formato: Hora | Artista - Título (Corregido: track.artist)
             li.textContent = `${track.time} | ${track.artist} - ${track.title}`; 
             // Las pistas del historial no son clicables para reproducción
             trackList.appendChild(li);
