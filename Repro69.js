@@ -1,4 +1,4 @@
-/* Repro61.js */
+/* Repro69.js */
 // ===============================
 // INICIALIZACIÓN GLOBAL Y ESTADOS CRÍTICOS
 // ===============================
@@ -271,7 +271,7 @@ function iniciarActualizacionRadio() {
     iniciarContadorRadioescuchas();
 
     // Usamos el endpoint JSON que ya confirmamos que responde correctamente
-    const radioUrl = "https://radio.technoplayerserver.com:8026/stats?json=1";
+    const radioUrl = "https://recstreamlive.com/8026/stats?json=1";
     const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(radioUrl)}`;
 
     async function actualizarDesdeServidor() {
@@ -347,7 +347,7 @@ function iniciarContadorRadioescuchas() {
     detenerContadorRadioescuchas();
     if (!contadorElemento) return;
 
-    const statsUrl = "https://radio.technoplayerserver.com:8026/stats?json=1";
+    const statsUrl = "https://recstreamlive.com/8026/stats?json=1";
     const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(statsUrl)}`;
 
     async function actualizarContador() {
@@ -399,7 +399,7 @@ function activarModoRadio() {
     audio.pause();
     
     // 🔑 CLAVE: Nueva URL del stream
-    audio.src = "https://radio.technoplayerserver.com:8026/stream";
+    audio.src = "https://recstreamlive.com/8026/stream";
     audio.load();
 
     if (!gestureDetected) {
